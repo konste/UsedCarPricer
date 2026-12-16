@@ -59,7 +59,7 @@ def observed_coverage(row, at, query, coverage, sellers, vins):
     retail = retail if isinstance(retail, dict) else {}
     seller = retail.get("dealerId")
     if isinstance(seller, str) and seller.strip():
-        sellers.add(seller)
+        sellers[seller.strip()] += 1
         coverage["dealer_id"] += 1
     coverage["dealer_name"] += bool(retail.get("dealer"))
     coverage["dealer_zip"] += bool(retail.get("zip"))
@@ -115,7 +115,8 @@ class Validation:
         pages = seen = eligible = 0
         report = self.scan_reports[label] = {}
         coverage, reasons = Counter(), Counter()
-        sellers, vins, names = set(), set(), set()
+        sellers = Counter()
+        vins, names = set(), set()
         position, visited = ("page", "1"), set()
         at = now()
         status = "interrupted"
@@ -170,7 +171,8 @@ class Validation:
             self.seller_ids.update(sellers)
             self.vins.update(vins)
             report.update(status=status, pages=pages, rows=seen, unique_vins=len(vins),
-                          unique_dealer_ids=len(sellers), eligible_rows=eligible, coverage=dict(coverage),
+                          unique_dealer_ids=len(sellers), largest_dealer_row_count=max(sellers.values(), default=0),
+                          eligible_rows=eligible, coverage=dict(coverage),
                           excluded=dict(reasons), collected=collect)
             if names:
                 report["mazda3_labels"] = sorted(names)

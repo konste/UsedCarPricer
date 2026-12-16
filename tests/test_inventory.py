@@ -125,6 +125,8 @@ class InventoryTests(unittest.TestCase):
                          [("other-seller", 20000), ("synthetic-dealer", 19000)])
 
     def test_year_price_and_used_requirements(self):
+        self.assertEqual(normalize(listing(price=1))[0]["price"], 1)
+        self.assertEqual(normalize(listing(price=0.99))[1], "outside_year_or_price")
         self.assertEqual(normalize(listing(price=20001))[1], "outside_year_or_price")
         self.assertEqual(normalize(listing(year=2022))[1], "outside_year_or_price")
         self.assertEqual(normalize(listing(price=float("nan")))[1], "outside_year_or_price")
@@ -153,17 +155,23 @@ class InventoryTests(unittest.TestCase):
             requested.append(query)
             self.assertEqual(request.get_header("Authorization"), "Bearer mock-key")
             if len(requested) == 1:
-                return Response({"data": [listing()], "total": 2,
+                return Response({"data": [listing()], "total": 4,
                                  "links": {"next": "/listings?cursor=abc%2Bdef&distance=500"}})
-            return Response({"data": [listing(price=19500)], "total": 2, "links": {}})
+            rows = [listing(price=19500), listing(dealer="other-seller"), listing(dealer=None)]
+            return Response({"data": rows, "total": 4, "links": {}})
 
         validation = Validation(self.state, self.client(transport))
         validation.scan("jetta", search("Volkswagen", "Jetta", 50), 3, collect=True)
         self.assertEqual(requested[1]["cursor"], ["abc+def"])
         self.assertEqual(requested[1]["distance"], ["50"])
         self.assertEqual(requested[1]["vehicle.model"], ["Jetta"])
-        self.assertEqual(validation.scan_reports["jetta"]["status"], "complete")
-        self.assertEqual(validation.scan_reports["jetta"]["rows"], 2)
+        report = validation.scan_reports["jetta"]
+        self.assertEqual(report["status"], "complete")
+        self.assertEqual(report["rows"], 4)
+        self.assertEqual(report["unique_dealer_ids"], 2)
+        self.assertEqual(report["largest_dealer_row_count"], 2)
+        self.assertEqual(report["coverage"]["dealer_id"], 3)
+        self.assertNotIn("other-seller", json.dumps(report))
 
     def test_pagination_rejects_foreign_hosts_and_cycles(self):
         for i, target in enumerate(("https://other.example/listings?page=2", "/listings?page=1")):

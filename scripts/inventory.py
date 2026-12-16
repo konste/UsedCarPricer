@@ -271,7 +271,7 @@ def normalize(row):
     if not isinstance(vehicle, dict) or not isinstance(retail, dict):
         return None, "missing_vehicle_or_retail"
     year, price = vehicle.get("year"), retail.get("price")
-    if type(year) is not int or year < 2023 or type(price) not in (int, float) or not 0 < price <= 20000:
+    if type(year) is not int or year < 2023 or type(price) not in (int, float) or not 1 <= price <= 20000:
         return None, "outside_year_or_price"
     if retail.get("used") is not True:
         return None, "used_unconfirmed"
