@@ -1,0 +1,2 @@
+# Keep removed notebook cell contents out of normal Git patches.
+cars.ipynb -diff

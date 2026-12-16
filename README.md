@@ -1,5 +1,7 @@
 # Used Car Pricer
 
+Milestone 1 is a cloud-only Auto.dev v2 inventory collector and feasibility workflow. See [PROJECT.md](PROJECT.md) for setup and [PLAN.md](PLAN.md) for findings. The original pricing analysis is described below.
+
 ## Author
 Max Melnikas  
 [https://mmel099.github.io/](https://mmel099.github.io/)
