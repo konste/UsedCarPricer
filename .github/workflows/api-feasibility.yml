@@ -1,0 +1,32 @@
+name: Auto.dev feasibility test
+on:
+  workflow_dispatch:
+    inputs:
+      max_calls:
+        description: Maximum API requests (1-50)
+        required: true
+        default: '50'
+permissions:
+  contents: read
+concurrency:
+  group: autodev-feasibility
+  cancel-in-progress: false
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run bounded inventory probe
+        env:
+          AUTODEV_API_KEY: ${{ secrets.AUTODEV_API_KEY }}
+          MAX_CALLS: ${{ inputs.max_calls }}
+        run: python scripts/api_probe.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: autodev-feasibility-results
+          path: probe-output/
+          retention-days: 7
