@@ -40,8 +40,23 @@ jobs:
           STATE_REPOSITORY: ${{ vars.AUTODEV_STATE_REPOSITORY }}
         run: |
           umask 077
-          if [[ -z "$AUTODEV_API_KEY" || -z "$GH_TOKEN" || ! "$STATE_REPOSITORY" =~ ^[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+$ ]]; then
-            echo "::error::Configure the Auto.dev key, private inventory repository and write token before dispatch."
+          configuration_ok=true
+          if [[ -z "$AUTODEV_API_KEY" ]]; then
+            echo "::error::The AUTODEV_API_KEY Actions secret is unavailable to this workflow."
+            configuration_ok=false
+          fi
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo "::error::The AUTODEV_STATE_TOKEN Actions secret is unavailable to this workflow."
+            configuration_ok=false
+          fi
+          if [[ -z "$STATE_REPOSITORY" ]]; then
+            echo "::error::The AUTODEV_STATE_REPOSITORY Actions variable is unavailable to this workflow."
+            configuration_ok=false
+          elif [[ ! "$STATE_REPOSITORY" =~ ^[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+$ ]]; then
+            echo "::error::Set the AUTODEV_STATE_REPOSITORY Actions variable to owner/name."
+            configuration_ok=false
+          fi
+          if [[ "$configuration_ok" != true ]]; then
             exit 1
           fi
           if [[ "$(gh api "repos/$STATE_REPOSITORY" --jq '.private and .permissions.push' 2>/dev/null)" != true ]]; then
