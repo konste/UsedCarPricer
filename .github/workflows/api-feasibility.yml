@@ -1,32 +1,58 @@
 name: Auto.dev feasibility test
+
 on:
   workflow_dispatch:
-    inputs:
-      max_calls:
-        description: Maximum API requests (1-50)
-        required: true
-        default: '50'
+
 permissions:
   contents: read
+  actions: read
+
 concurrency:
   group: autodev-feasibility
   cancel-in-progress: false
+
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - name: Run bounded inventory probe
+      - name: Run mocked tests
+        run: python -m unittest discover -s tests -v
+      - name: Fetch the original baseline if still available
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          umask 077
+          if ! gh run download 49721570590 --repo "$GITHUB_REPOSITORY" \
+            --name autodev-feasibility-results --dir "$RUNNER_TEMP/baseline" >/dev/null 2>&1; then
+            echo "Baseline artifact unavailable. The eight reported attempts remain in the ledger."
+          fi
+      - name: Validate Auto.dev and checkpoint private inventory
         env:
           AUTODEV_API_KEY: ${{ secrets.AUTODEV_API_KEY }}
-          MAX_CALLS: ${{ inputs.max_calls }}
-        run: python scripts/api_probe.py
-      - uses: actions/upload-artifact@v4
-        with:
-          name: autodev-feasibility-results
-          path: probe-output/
-          retention-days: 7
+          GH_TOKEN: ${{ secrets.AUTODEV_STATE_TOKEN }}
+          STATE_REPOSITORY: ${{ vars.AUTODEV_STATE_REPOSITORY }}
+        run: |
+          umask 077
+          if [[ -z "$AUTODEV_API_KEY" || -z "$GH_TOKEN" || ! "$STATE_REPOSITORY" =~ ^[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+$ ]]; then
+            echo "::error::Configure the Auto.dev key, private inventory repository and write token before dispatch."
+            exit 1
+          fi
+          if [[ "$(gh api "repos/$STATE_REPOSITORY" --jq '.private and .permissions.push' 2>/dev/null)" != true ]]; then
+            echo "::error::The inventory destination must be private and the state token must have write access."
+            exit 1
+          fi
+          if ! gh auth setup-git >/dev/null 2>&1 ||
+            ! git clone --quiet --no-tags "https://github.com/$STATE_REPOSITORY.git" "$RUNNER_TEMP/inventory-state" >/dev/null 2>&1 ||
+            ! git -C "$RUNNER_TEMP/inventory-state" rev-parse --verify HEAD >/dev/null 2>&1; then
+            echo "::error::Could not open the initialized private inventory repository."
+            exit 1
+          fi
+          python scripts/api_probe.py \
+            --private-checkout "$RUNNER_TEMP/inventory-state" --baseline-dir "$RUNNER_TEMP/baseline"

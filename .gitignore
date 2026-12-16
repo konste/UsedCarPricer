@@ -3,3 +3,7 @@
 *.DS_Store
 __pycache__/
 *.py
+!scripts/*.py
+!tests/*.py
+probe-output/
+inventory.sqlite3*
